@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VideCode — 日報文章支援AI</title>
+  <meta name="description" content="AIが日報の文章作成を支援します。キーワードや短文から、日報に適した整形済みテキストを自動生成。">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+JP:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- ── Animated Background ── -->
+  <div class="bg-orbs">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- ── Header ── -->
+  <header id="app-header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">⚡</span>
+        <h1>VideCode <span class="logo-sub">日報AI</span></h1>
+      </div>
+      <div class="header-actions">
+        <button id="btn-settings" class="btn-icon" aria-label="設定を開く" title="API設定">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Settings Modal ── -->
+  <div id="settings-modal" class="modal-overlay" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>⚙️ API設定</h2>
+        <button id="btn-close-settings" class="btn-icon btn-close" aria-label="閉じる">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="api-provider">AIプロバイダー</label>
+          <select id="api-provider">
+            <option value="gemini" selected>Google Gemini</option>
+            <option value="openai">OpenAI</option>
+          </select>
+        </div>
+        <div class="form-group" id="gemini-model-group">
+          <label for="gemini-model">Geminiモデル</label>
+          <select id="gemini-model">
+            <option value="gemini-1.5-flash" selected>Gemini 1.5 Flash（推奨）</option>
+            <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
+            <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+            <option value="gemini-pro">Gemini Pro</option>
+          </select>
+          <p class="form-hint">※「Location not supported」エラーが出る場合はモデルを変更してください</p>
+        </div>
+        <div class="form-group">
+          <label for="api-key">APIキー</label>
+          <input type="password" id="api-key" placeholder="APIキーを入力…">
+          <p class="form-hint">※ キーはブラウザのローカルストレージに保存されます</p>
+        </div>
+        <div class="form-group">
+          <label for="user-name">名前</label>
+          <input type="text" id="user-name" placeholder="（例）田中太郎">
+        </div>
+        <div class="form-group">
+          <label for="report-date">日付</label>
+          <input type="date" id="report-date">
+        </div>
+        <button id="btn-save-settings" class="btn-primary">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Main Content ── -->
+  <main id="app-main">
+    <!-- Step Progress -->
+    <div class="progress-bar">
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+      </div>
+      <div class="progress-steps">
+        <button class="step-dot active" data-step="0" title="今回の目標">1</button>
+        <button class="step-dot" data-step="1" title="やること">2</button>
+        <button class="step-dot" data-step="2" title="出来たこと">3</button>
+        <button class="step-dot" data-step="3" title="出来なかったこと">4</button>
+        <button class="step-dot" data-step="4" title="その理由">5</button>
+        <button class="step-dot" data-step="5" title="達成度">6</button>
+        <button class="step-dot" data-step="6" title="気づき・反省・次回">7</button>
+      </div>
+    </div>
+
+    <!-- ─── Field Cards ─── -->
+    <div id="fields-container" class="fields-container">
+
+      <!-- Field 0: 今回の目標 -->
+      <section class="field-card active" data-field="goal">
+        <div class="field-header">
+          <span class="field-number">01</span>
+          <div>
+            <h2 class="field-title">今回の目標</h2>
+            <p class="field-desc">達成したい目標をキーワードや短文で入力してください</p>
+          </div>
+        </div>
+        <div class="field-body">
+          <div class="input-section">
+            <label for="input-goal">あなたの入力</label>
+            <textarea id="input-goal" class="field-input" rows="3" placeholder="例: API設計 認証周り"></textarea>
+          </div>
+          <button class="btn-generate" data-field="goal">
+            <span class="btn-generate-icon">✨</span>
+            AI支援で生成
+          </button>
+          <div class="output-section" hidden>
+            <label>AI生成テキスト</label>
+            <div class="output-box" id="output-goal"></div>
+            <div class="output-actions">
+              <button class="btn-copy" data-target="output-goal" title="コピー">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                コピー
+              </button>
+              <button class="btn-regenerate" data-field="goal" title="再生成">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                再生成
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="field-nav">
+          <div></div>
+          <button class="btn-next" data-next="1">次へ →</button>
+        </div>
+      </section>
+
+      <!-- Field 1: やること -->
+      <section class="field-card" data-field="todo">
+        <div class="field-header">
+          <span class="field-number">02</span>
+          <div>
+            <h2 class="field-title">やること</h2>
+            <p class="field-desc">目標達成のための具体的なタスクを入力してください</p>
+          </div>
+        </div>
+        <div class="field-body">
+          <div class="input-section">
+            <label for="input-todo">あなたの入力</label>
+            <textarea id="input-todo" class="field-input" rows="3" placeholder="例: JWT調査 エンドポイント設計 テスト"></textarea>
+          </div>
+          <button class="btn-generate" data-field="todo">
+            <span class="btn-generate-icon">✨</span>
+            AI支援で生成
+          </button>
+          <div class="output-section" hidden>
+            <label>AI生成テキスト</label>
+            <div class="output-box" id="output-todo"></div>
+            <div class="output-actions">
+              <button class="btn-copy" data-target="output-todo">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                コピー
+              </button>
+              <button class="btn-regenerate" data-field="todo">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                再生成
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="field-nav">
+          <button class="btn-prev" data-prev="0">← 前へ</button>
+          <button class="btn-next" data-next="2">次へ →</button>
+        </div>
+      </section>
+
+      <!-- Field 2: 出来たこと -->
+      <section class="field-card" data-field="done">
+        <div class="field-header">
+          <span class="field-number">03</span>
+          <div>
+            <h2 class="field-title">出来たこと</h2>
+            <p class="field-desc">実際に達成した成果を入力してください</p>
+          </div>
+        </div>
+        <div class="field-body">
+          <div class="input-section">
+            <label for="input-done">あなたの入力</label>
+            <textarea id="input-done" class="field-input" rows="3" placeholder="例: JWT調査完了 エンドポイント3つ設計"></textarea>
+          </div>
+          <button class="btn-generate" data-field="done">
+            <span class="btn-generate-icon">✨</span>
+            AI支援で生成
+          </button>
+          <div class="output-section" hidden>
+            <label>AI生成テキスト</label>
+            <div class="output-box" id="output-done"></div>
+            <div class="output-actions">
+              <button class="btn-copy" data-target="output-done">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                コピー
+              </button>
+              <button class="btn-regenerate" data-field="done">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                再生成
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="field-nav">
+          <button class="btn-prev" data-prev="1">← 前へ</button>
+          <button class="btn-next" data-next="3">次へ →</button>
+        </div>
+      </section>
+
+      <!-- Field 3: 出来なかったこと -->
+      <section class="field-card" data-field="notdone">
+        <div class="field-header">
+          <span class="field-number">04</span>
+          <div>
+            <h2 class="field-title">出来なかったこと</h2>
+            <p class="field-desc">未達成の事項を入力してください</p>
+          </div>
+        </div>
+        <div class="field-body">
+          <div class="input-section">
+            <label for="input-notdone">あなたの入力</label>
+            <textarea id="input-notdone" class="field-input" rows="3" placeholder="例: テスト間に合わず"></textarea>
+          </div>
+          <button class="btn-generate" data-field="notdone">
+            <span class="btn-generate-icon">✨</span>
+            AI支援で生成
+          </button>
+          <div class="output-section" hidden>
+            <label>AI生成テキスト</label>
+            <div class="output-box" id="output-notdone"></div>
+            <div class="output-actions">
+              <button class="btn-copy" data-target="output-notdone">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                コピー
+              </button>
+              <button class="btn-regenerate" data-field="notdone">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                再生成
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="field-nav">
+          <button class="btn-prev" data-prev="2">← 前へ</button>
+          <button class="btn-next" data-next="4">次へ →</button>
+        </div>
+      </section>
+
+      <!-- Field 4: その理由 -->
+      <section class="field-card" data-field="reason">
+        <div class="field-header">
+          <span class="field-number">05</span>
+          <div>
+            <h2 class="field-title">その理由</h2>
+            <p class="field-desc">出来なかった原因・背景を入力してください</p>
+          </div>
+        </div>
+        <div class="field-body">
+          <div class="input-section">
+            <label for="input-reason">あなたの入力</label>
+            <textarea id="input-reason" class="field-input" rows="3" placeholder="例: JWT仕様理解に時間かかった"></textarea>
+          </div>
+          <button class="btn-generate" data-field="reason">
+            <span class="btn-generate-icon">✨</span>
+            AI支援で生成
+          </button>
+          <div class="output-section" hidden>
+            <label>AI生成テキスト</label>
+            <div class="output-box" id="output-reason"></div>
+            <div class="output-actions">
+              <button class="btn-copy" data-target="output-reason">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                コピー
+              </button>
+              <button class="btn-regenerate" data-field="reason">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                再生成
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="field-nav">
+          <button class="btn-prev" data-prev="3">← 前へ</button>
+          <button class="btn-next" data-next="5">次へ →</button>
+        </div>
+      </section>
+
+      <!-- Field 5: 達成度 -->
+      <section class="field-card" data-field="achievement">
+        <div class="field-header">
+          <span class="field-number">06</span>
+          <div>
+            <h2 class="field-title">達成度（5段階評価）</h2>
+            <p class="field-desc">目標に対する達成度を選択してください</p>
+          </div>
+        </div>
+        <div class="field-body">
+          <div class="input-section">
+            <label>達成度を選択</label>
+            <div class="rating-selector" id="rating-selector">
+              <button class="rating-btn" data-value="1">
+                <span class="rating-value">1</span>
+                <span class="rating-label">未着手</span>
+              </button>
+              <button class="rating-btn" data-value="2">
+                <span class="rating-value">2</span>
+                <span class="rating-label">やや不足</span>
+              </button>
+              <button class="rating-btn" data-value="3">
+                <span class="rating-value">3</span>
+                <span class="rating-label">半分達成</span>
+              </button>
+              <button class="rating-btn" data-value="4">
+                <span class="rating-value">4</span>
+                <span class="rating-label">ほぼ達成</span>
+              </button>
+              <button class="rating-btn" data-value="5">
+                <span class="rating-value">5</span>
+                <span class="rating-label">完全達成</span>
+              </button>
+            </div>
+            <input type="hidden" id="input-achievement" value="">
+          </div>
+          <button class="btn-generate" data-field="achievement">
+            <span class="btn-generate-icon">✨</span>
+            AI支援で補足生成
+          </button>
+          <div class="output-section" hidden>
+            <label>AI生成テキスト</label>
+            <div class="output-box" id="output-achievement"></div>
+            <div class="output-actions">
+              <button class="btn-copy" data-target="output-achievement">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                コピー
+              </button>
+              <button class="btn-regenerate" data-field="achievement">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                再生成
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="field-nav">
+          <button class="btn-prev" data-prev="4">← 前へ</button>
+          <button class="btn-next" data-next="6">次へ →</button>
+        </div>
+      </section>
+
+      <!-- Field 6: 気づき・反省・次回 -->
+      <section class="field-card" data-field="reflection">
+        <div class="field-header">
+          <span class="field-number">07</span>
+          <div>
+            <h2 class="field-title">気づき・反省・次回やること</h2>
+            <p class="field-desc">今回の気づきや反省、次回のアクションを入力してください</p>
+          </div>
+        </div>
+        <div class="field-body">
+          <div class="input-section">
+            <label for="input-reflection">あなたの入力</label>
+            <textarea id="input-reflection" class="field-input" rows="4" placeholder="例: JWT難しかった 次回はテスト書く セキュリティ重要"></textarea>
+          </div>
+          <button class="btn-generate" data-field="reflection">
+            <span class="btn-generate-icon">✨</span>
+            AI支援で生成
+          </button>
+          <div class="output-section" hidden>
+            <label>AI生成テキスト</label>
+            <div class="output-box" id="output-reflection"></div>
+            <div class="output-actions">
+              <button class="btn-copy" data-target="output-reflection">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                コピー
+              </button>
+              <button class="btn-regenerate" data-field="reflection">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                再生成
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="field-nav">
+          <button class="btn-prev" data-prev="5">← 前へ</button>
+          <button class="btn-next btn-template-trigger" id="btn-show-template">テンプレート出力 📄</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ── Template Output ── -->
+    <section id="template-section" class="template-section" hidden>
+      <div class="template-card">
+        <div class="template-header">
+          <h2>📄 日報テンプレート</h2>
+          <div class="template-actions">
+            <button id="btn-copy-template" class="btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              すべてコピー
+            </button>
+            <button id="btn-back-to-fields" class="btn-secondary">← 編集に戻る</button>
+          </div>
+        </div>
+        <pre id="template-output" class="template-output"></pre>
+      </div>
+    </section>
+  </main>
+
+  <!-- ── Toast Notification ── -->
+  <div id="toast" class="toast" hidden>
+    <span id="toast-message"></span>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
